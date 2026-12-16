@@ -1,195 +1,132 @@
+-- ==========================================================
+-- PROJECT 12: CINEMA TICKETING SYSTEM
+-- FILE 3 OF 7 | RUN AS: USER1 (OBJECT OWNER) | RUN ONCE
+-- ==========================================================
 
--- ==========================================
--- PART (A): USER2 SESSION PRIVILEGE
--- EXECUTED BY: USER1
--- ==========================================
+-- ==========================================================
+-- PART (A): SYSTEM PRIVILEGE FOR USER2
+-- ==========================================================
 
--- Grant CREATE SESSION to USER2
+-- Uses the ADMIN OPTION received from the Manager
 GRANT CREATE SESSION TO USER2;
 
+-- ==========================================================
+-- PART (B): SEQUENCES, TABLES AND CONSTRAINTS
+-- ==========================================================
 
--- ==========================================
--- PART (B): SEQUENCES
--- ==========================================
+CREATE SEQUENCE MOVIES_SEQ;
+CREATE SEQUENCE CUSTOMERS_SEQ;
+CREATE SEQUENCE TICKETS_SEQ;
+CREATE SEQUENCE TICKETS_LOG_SEQ;
 
--- Create Movies Sequence
-CREATE SEQUENCE movies_seq START WITH 1 INCREMENT BY 1;
-
--- Create Customers Sequence
-CREATE SEQUENCE customers_seq START WITH 1 INCREMENT BY 1;
-
--- Create Tickets Sequence
-CREATE SEQUENCE tickets_seq START WITH 1 INCREMENT BY 1;
-
--- Create Tickets Log Sequence
-CREATE SEQUENCE tickets_log_seq START WITH 1 INCREMENT BY 1;
-
-
--- ==========================================
--- PART (B): CREATE TABLES AND CONSTRAINTS
--- EXECUTED BY: USER1
--- ==========================================
-
--- Create Movies Table
 CREATE TABLE MOVIES (
-    MovieID NUMBER PRIMARY KEY,
-    Title VARCHAR2(100) NOT NULL,
-    Genre VARCHAR2(50) NOT NULL,
-    TicketPrice NUMBER(10,2) NOT NULL
-        CHECK (TicketPrice > 0),
-    ShowCapacity NUMBER NOT NULL
-        CHECK (ShowCapacity > 0)
+    MovieID      NUMBER        CONSTRAINT pk_movies PRIMARY KEY,
+    Title        VARCHAR2(100) NOT NULL,
+    Genre        VARCHAR2(50)  NOT NULL,
+    TicketPrice  NUMBER(10,2)  NOT NULL
+        CONSTRAINT ck_movies_price CHECK (TicketPrice > 0),
+    ShowCapacity NUMBER        NOT NULL
+        CONSTRAINT ck_movies_capacity CHECK (ShowCapacity > 0)
 );
 
--- Create Customers Table
 CREATE TABLE CUSTOMERS (
-    CustomerID NUMBER PRIMARY KEY,
-    Name VARCHAR2(100) NOT NULL,
-    Phone VARCHAR2(20) NOT NULL UNIQUE
+    CustomerID NUMBER        CONSTRAINT pk_customers PRIMARY KEY,
+    Name       VARCHAR2(100) NOT NULL,
+    Phone      VARCHAR2(20)  NOT NULL
+        CONSTRAINT uq_customers_phone UNIQUE
 );
 
--- Create Tickets Table
+-- Transaction table: one row = one ticket
 CREATE TABLE TICKETS (
-    TicketID NUMBER PRIMARY KEY,
-    MovieID NUMBER NOT NULL,
-    CustomerID NUMBER NOT NULL,
-    ShowDate DATE NOT NULL,
-    Price NUMBER(10,2) NOT NULL
-        CHECK (Price > 0),
-    Status VARCHAR2(20) DEFAULT 'VALID' NOT NULL
-        CHECK (Status IN ('VALID', 'USED', 'CANCELLED')),
-    CONSTRAINT fk_ticket_movie
-        FOREIGN KEY (MovieID) REFERENCES MOVIES(MovieID),
-    CONSTRAINT fk_ticket_customer
-        FOREIGN KEY (CustomerID) REFERENCES CUSTOMERS(CustomerID)
+    TicketID   NUMBER       CONSTRAINT pk_tickets PRIMARY KEY,
+    MovieID    NUMBER       NOT NULL
+        CONSTRAINT fk_tickets_movie REFERENCES MOVIES (MovieID),
+    CustomerID NUMBER       NOT NULL
+        CONSTRAINT fk_tickets_customer REFERENCES CUSTOMERS (CustomerID),
+    ShowDate   DATE         NOT NULL,
+    Price      NUMBER(10,2) NOT NULL
+        CONSTRAINT ck_tickets_price CHECK (Price > 0),
+    Status     VARCHAR2(20) DEFAULT 'VALID' NOT NULL
+        CONSTRAINT ck_tickets_status CHECK (Status IN ('VALID', 'USED', 'CANCELLED'))
 );
 
--- Create Tickets Log Table
+-- Filled only by the trigger in part (K)
 CREATE TABLE TICKETS_LOG (
-    LogID NUMBER PRIMARY KEY,
-    TicketID NUMBER NOT NULL,
+    LogID      NUMBER       CONSTRAINT pk_tickets_log PRIMARY KEY,
+    TicketID   NUMBER       NOT NULL,
     ActionType VARCHAR2(20) NOT NULL
-        CHECK (ActionType IN ('INSERT', 'UPDATE')),
-    ActionTime TIMESTAMP DEFAULT SYSTIMESTAMP
+        CONSTRAINT ck_tickets_log_action CHECK (ActionType IN ('INSERT', 'UPDATE')),
+    ActionTime TIMESTAMP    DEFAULT SYSTIMESTAMP NOT NULL
 );
 
--- ==========================================
--- PART (K): TRIGGER & LOG TABLE
--- AFTER INSERT OR UPDATE
--- ==========================================
--- Trigger to Log Ticket Insert and Update Operations
+-- ==========================================================
+-- PART (K): TRIGGER
+-- Created before any ticket exists, so every ticket is logged
+-- ==========================================================
+
+-- ActionTime is filled by its default value
 CREATE OR REPLACE TRIGGER TRG_TICKETS_LOG
 AFTER INSERT OR UPDATE ON TICKETS
 FOR EACH ROW
+DECLARE
+    v_action TICKETS_LOG.ActionType%TYPE;
 BEGIN
     IF INSERTING THEN
-        INSERT INTO TICKETS_LOG (
-            LogID, TicketID, ActionType, ActionTime
-        )
-        VALUES (
-            TICKETS_LOG_SEQ.NEXTVAL,
-            :NEW.TicketID,
-            'INSERT',
-            SYSTIMESTAMP
-        );
-
+        v_action := 'INSERT';
     ELSIF UPDATING THEN
-        INSERT INTO TICKETS_LOG (
-            LogID, TicketID, ActionType, ActionTime
-        )
-        VALUES (
-            TICKETS_LOG_SEQ.NEXTVAL,
-            :NEW.TicketID,
-            'UPDATE',
-            SYSTIMESTAMP
-        );
+        v_action := 'UPDATE';
     END IF;
+
+    INSERT INTO TICKETS_LOG (LogID, TicketID, ActionType)
+    VALUES (TICKETS_LOG_SEQ.NEXTVAL, :NEW.TicketID, v_action);
 END;
 /
 
+-- ==========================================================
+-- PART (B): REFERENCE DATA
+-- ==========================================================
 
--- ==========================================
--- PART (B): INSERT SAMPLE DATA
--- EXECUTED BY: USER1
--- ==========================================
-
--- Insert Movies using Sequence
-INSERT INTO MOVIES
+-- Inception has only 2 seats, to test the sold-out rule
+INSERT INTO MOVIES (MovieID, Title, Genre, TicketPrice, ShowCapacity)
 VALUES (MOVIES_SEQ.NEXTVAL, 'Inception', 'Sci-Fi', 150, 2);
 
-INSERT INTO MOVIES
+INSERT INTO MOVIES (MovieID, Title, Genre, TicketPrice, ShowCapacity)
 VALUES (MOVIES_SEQ.NEXTVAL, 'Titanic', 'Romance', 120, 100);
 
-INSERT INTO MOVIES
+INSERT INTO MOVIES (MovieID, Title, Genre, TicketPrice, ShowCapacity)
 VALUES (MOVIES_SEQ.NEXTVAL, 'The Conjuring', 'Horror', 100, 80);
 
-INSERT INTO MOVIES
+INSERT INTO MOVIES (MovieID, Title, Genre, TicketPrice, ShowCapacity)
 VALUES (MOVIES_SEQ.NEXTVAL, 'Interstellar', 'Sci-Fi', 180, 120);
 
-INSERT INTO MOVIES
+INSERT INTO MOVIES (MovieID, Title, Genre, TicketPrice, ShowCapacity)
 VALUES (MOVIES_SEQ.NEXTVAL, 'Joker', 'Drama', 130, 90);
 
-
--- Insert Customers using Sequence
-INSERT INTO CUSTOMERS
+INSERT INTO CUSTOMERS (CustomerID, Name, Phone)
 VALUES (CUSTOMERS_SEQ.NEXTVAL, 'Ahmed Mohamed', '01012345678');
 
-INSERT INTO CUSTOMERS
+INSERT INTO CUSTOMERS (CustomerID, Name, Phone)
 VALUES (CUSTOMERS_SEQ.NEXTVAL, 'Mona Ali', '01023456789');
 
-INSERT INTO CUSTOMERS
+INSERT INTO CUSTOMERS (CustomerID, Name, Phone)
 VALUES (CUSTOMERS_SEQ.NEXTVAL, 'Omar Hassan', '01034567890');
 
-INSERT INTO CUSTOMERS
+INSERT INTO CUSTOMERS (CustomerID, Name, Phone)
 VALUES (CUSTOMERS_SEQ.NEXTVAL, 'Sara Mahmoud', '01045678901');
 
-INSERT INTO CUSTOMERS
+INSERT INTO CUSTOMERS (CustomerID, Name, Phone)
 VALUES (CUSTOMERS_SEQ.NEXTVAL, 'Youssef Adel', '01056789012');
 
 COMMIT;
 
-
--- ==========================================
--- PART (A): OBJECT PRIVILEGES
--- EXECUTED BY: USER1
--- ==========================================
-
--- Grant SELECT on MOVIES
-GRANT SELECT ON MOVIES TO USER2;
-
--- Grant SELECT on CUSTOMERS
-GRANT SELECT ON CUSTOMERS TO USER2;
-
--- Grant SELECT on TICKETS
-GRANT SELECT ON TICKETS TO USER2;
-
--- Grant SELECT on TICKETS_LOG
-GRANT SELECT ON TICKETS_LOG TO USER2;
-
--- Grant INSERT on TICKETS
-GRANT INSERT ON TICKETS TO USER2;
-
--- Grant UPDATE on TICKETS
-GRANT UPDATE ON TICKETS TO USER2;
-
--- Grant UPDATE on MOVIES
-GRANT UPDATE ON MOVIES TO USER2;
-
--- Grant SELECT on MOVIES with GRANT OPTION
-GRANT SELECT ON MOVIES TO USER2 WITH GRANT OPTION;
-
--- Grant SELECT on TICKETS_SEQ
-GRANT SELECT ON TICKETS_SEQ TO USER2;
-
-
--- ==========================================
+-- ==========================================================
 -- PART (D): FUNCTIONS
--- EXECUTED BY: USER1
--- ==========================================
+-- Cancelled tickets are ignored
+-- ==========================================================
 
--- Function 1: Calculate Average Ticket Price by Genre
+-- 1. Average ticket price for a genre (0 if there are no tickets)
 CREATE OR REPLACE FUNCTION FN_AVG_TICKET_PRICE (
-    p_genre IN VARCHAR2
+    p_genre IN MOVIES.Genre%TYPE
 )
 RETURN NUMBER
 IS
@@ -198,8 +135,7 @@ BEGIN
     SELECT NVL(AVG(t.Price), 0)
     INTO v_avg_price
     FROM TICKETS t
-    JOIN MOVIES m
-        ON t.MovieID = m.MovieID
+    JOIN MOVIES m ON m.MovieID = t.MovieID
     WHERE UPPER(m.Genre) = UPPER(p_genre)
       AND t.Status <> 'CANCELLED';
 
@@ -207,10 +143,9 @@ BEGIN
 END;
 /
 
-
--- Function 2: Calculate Total Spending by Customer
+-- 2. Total spending of a customer (0 if there are no tickets)
 CREATE OR REPLACE FUNCTION FN_TOTAL_CUSTOMER_SPENDING (
-    p_customer_id IN NUMBER
+    p_customer_id IN CUSTOMERS.CustomerID%TYPE
 )
 RETURN NUMBER
 IS
@@ -226,70 +161,60 @@ BEGIN
 END;
 /
 
-
-
--- Function 3: Get Most Watched Movie
+-- 3. Title of the movie with the most tickets (NULL if there are no tickets)
+--    Ties are broken by the smallest MovieID
 CREATE OR REPLACE FUNCTION FN_MOST_WATCHED_MOVIE
 RETURN VARCHAR2
 IS
-    v_movie_title MOVIES.Title%TYPE;
-    v_ticket_count NUMBER;
+    v_title MOVIES.Title%TYPE;
 BEGIN
-    SELECT COUNT(*)
-    INTO v_ticket_count
-    FROM TICKETS
-    WHERE Status <> 'CANCELLED';
+    SELECT m.Title
+    INTO v_title
+    FROM TICKETS t
+    JOIN MOVIES m ON m.MovieID = t.MovieID
+    WHERE t.Status <> 'CANCELLED'
+    GROUP BY m.MovieID, m.Title
+    ORDER BY COUNT(*) DESC, m.MovieID
+    FETCH FIRST 1 ROW ONLY;
 
-    IF v_ticket_count = 0 THEN
-        RETURN '0';
-    END IF;
-
-    SELECT Title
-    INTO v_movie_title
-    FROM (
-        SELECT m.Title
-        FROM MOVIES m
-        JOIN TICKETS t
-            ON m.MovieID = t.MovieID
-        WHERE t.Status <> 'CANCELLED'
-        GROUP BY m.MovieID, m.Title
-        ORDER BY COUNT(t.TicketID) DESC, m.MovieID
-    )
-    WHERE ROWNUM = 1;
-
-    RETURN v_movie_title;
+    RETURN v_title;
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+        RETURN NULL;
 END;
 /
 
-
--- ==========================================
--- PART (E): SELL TICKET PROCEDURE
--- EXECUTED BY: USER1
--- ==========================================
+-- ==========================================================
+-- PART (E): STORED PROCEDURE
+-- -20001 = sold out, -20002 = unknown movie, -20003 = unknown customer
+-- It does not COMMIT: the calling block does
+-- ==========================================================
 
 CREATE OR REPLACE PROCEDURE SELL_TICKET (
-    p_movie_id IN NUMBER,
-    p_customer_id IN NUMBER,
-    p_show_date IN DATE
+    p_movie_id    IN MOVIES.MovieID%TYPE,
+    p_customer_id IN CUSTOMERS.CustomerID%TYPE,
+    p_show_date   IN DATE
 )
 IS
-    v_capacity MOVIES.ShowCapacity%TYPE;
-    v_ticket_price MOVIES.TicketPrice%TYPE;
-    v_movie_count NUMBER;
+    v_capacity       MOVIES.ShowCapacity%TYPE;
+    v_price          MOVIES.TicketPrice%TYPE;
     v_customer_count NUMBER;
-    v_sold_count NUMBER;
+    v_sold_count     NUMBER;
 BEGIN
-    -- Check if Movie Exists
-    SELECT COUNT(*)
-    INTO v_movie_count
-    FROM MOVIES
-    WHERE MovieID = p_movie_id;
+    -- Rule 1: the movie must exist
+    -- FOR UPDATE locks the movie row, so two sessions cannot sell the last seat
+    BEGIN
+        SELECT ShowCapacity, TicketPrice
+        INTO v_capacity, v_price
+        FROM MOVIES
+        WHERE MovieID = p_movie_id
+        FOR UPDATE;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            RAISE_APPLICATION_ERROR(-20002, 'Movie does not exist');
+    END;
 
-    IF v_movie_count = 0 THEN
-        RAISE_APPLICATION_ERROR(-20002, 'Movie does not exist');
-    END IF;
-
-    -- Check if Customer Exists
+    -- Rule 2: the customer must exist
     SELECT COUNT(*)
     INTO v_customer_count
     FROM CUSTOMERS
@@ -299,13 +224,7 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20003, 'Customer does not exist');
     END IF;
 
-    -- Get Movie Capacity and Ticket Price
-    SELECT ShowCapacity, TicketPrice
-    INTO v_capacity, v_ticket_price
-    FROM MOVIES
-    WHERE MovieID = p_movie_id;
-
-    -- Count Non-Cancelled Tickets for the Same Show
+    -- Rule 3: the show must have a free seat
     SELECT COUNT(*)
     INTO v_sold_count
     FROM TICKETS
@@ -313,57 +232,55 @@ BEGIN
       AND ShowDate = p_show_date
       AND Status <> 'CANCELLED';
 
-    -- Check if the Show is Sold Out
     IF v_sold_count >= v_capacity THEN
         RAISE_APPLICATION_ERROR(-20001, 'Show is sold out');
     END IF;
 
-    -- Insert New Ticket
-    INSERT INTO TICKETS (
-        TicketID, MovieID, CustomerID, ShowDate, Price, Status
-    )
-    VALUES (
-        TICKETS_SEQ.NEXTVAL,
-        p_movie_id,
-        p_customer_id,
-        p_show_date,
-        v_ticket_price,
-        'VALID'
-    );
+    INSERT INTO TICKETS (TicketID, MovieID, CustomerID, ShowDate, Price, Status)
+    VALUES (TICKETS_SEQ.NEXTVAL, p_movie_id, p_customer_id, p_show_date, v_price, 'VALID');
 END;
 /
--- Grant Permission to Execute SELL_TICKET to USER2
-GRANT EXECUTE ON SELL_TICKET TO USER2;
 
--- ==========================================
--- PART (H): CREATE VIEWS
--- EXECUTED BY: USER1
--- ==========================================
+-- ==========================================================
+-- PART (H): VIEWS
+-- ==========================================================
 
--- View 1: Ticket Details
+-- 1. Every ticket with its customer and movie
 CREATE OR REPLACE VIEW V_TICKETS_DETAILS AS
 SELECT
     t.TicketID,
-    c.Name AS CustomerName,
+    c.Name  AS CustomerName,
     m.Title AS MovieTitle,
     m.Genre,
     t.ShowDate,
     t.Price,
     t.Status
 FROM TICKETS t
-JOIN CUSTOMERS c
-    ON t.CustomerID = c.CustomerID
-JOIN MOVIES m
-    ON t.MovieID = m.MovieID;
+JOIN CUSTOMERS c ON c.CustomerID = t.CustomerID
+JOIN MOVIES m    ON m.MovieID = t.MovieID;
 
--- View 2: Ticket Summary by Genre
+-- 2. Number of tickets and total price per genre (cancelled tickets ignored)
 CREATE OR REPLACE VIEW V_TICKETS_SUMMARY AS
 SELECT
     m.Genre,
-    COUNT(t.TicketID) AS TotalTickets,
+    COUNT(t.TicketID)    AS TotalTickets,
     NVL(SUM(t.Price), 0) AS TotalRevenue
 FROM MOVIES m
 LEFT JOIN TICKETS t
-    ON m.MovieID = t.MovieID
+    ON t.MovieID = m.MovieID
    AND t.Status <> 'CANCELLED'
 GROUP BY m.Genre;
+
+-- ==========================================================
+-- PART (A): OBJECT PRIVILEGES FOR USER2
+-- ==========================================================
+
+-- GRANT OPTION: USER2 can pass SELECT on MOVIES on to other users
+GRANT SELECT ON MOVIES TO USER2 WITH GRANT OPTION;
+GRANT UPDATE ON MOVIES TO USER2;
+
+GRANT SELECT ON CUSTOMERS TO USER2;
+GRANT SELECT, INSERT, UPDATE ON TICKETS TO USER2;
+GRANT SELECT ON TICKETS_LOG TO USER2;
+GRANT SELECT ON TICKETS_SEQ TO USER2;
+GRANT EXECUTE ON SELL_TICKET TO USER2;

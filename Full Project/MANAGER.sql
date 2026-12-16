@@ -1,63 +1,36 @@
-
--- ==========================================
+-- ==========================================================
 -- PROJECT 12: CINEMA TICKETING SYSTEM
--- PART (A): USERS, ROLES AND PRIVILEGES
--- EXECUTED BY: MANAGER_USER
--- ==========================================
+-- FILE 2 OF 7 | RUN AS: MANAGER_USER | RUN ONCE
+-- ==========================================================
 
--- Create USER1
+-- ==========================================================
+-- PART (A): CREATE USERS AND GRANT SYSTEM PRIVILEGES
+-- ==========================================================
+
+-- USER1 = object owner, USER2 = data entry
 CREATE USER USER1 IDENTIFIED BY User123;
-
--- Create USER2
 CREATE USER USER2 IDENTIFIED BY User456;
 
--- Grant CREATE SESSION to USER1 with ADMIN OPTION
+-- ADMIN OPTION: USER1 can pass CREATE SESSION on to USER2
 GRANT CREATE SESSION TO USER1 WITH ADMIN OPTION;
 
--- Grant CREATE TABLE to USER1
-GRANT CREATE TABLE TO USER1;
+-- Granted directly, not through a role, because PL/SQL objects need direct grants
+GRANT CREATE TABLE, CREATE SEQUENCE, CREATE VIEW,
+      CREATE PROCEDURE, CREATE TRIGGER
+TO USER1;
 
--- Grant CREATE SEQUENCE to USER1
-GRANT CREATE SEQUENCE TO USER1;
-
--- Grant CREATE VIEW to USER1
-GRANT CREATE VIEW TO USER1;
-
--- Grant CREATE PROCEDURE to USER1
-GRANT CREATE PROCEDURE TO USER1;
-
--- Grant CREATE TRIGGER to USER1
-GRANT CREATE TRIGGER TO USER1;
-
--- Grant Unlimited Tablespace Quota to USER1
+-- Allow USER1 to store data
 ALTER USER USER1 QUOTA UNLIMITED ON USERS;
 
--- ==========================================
--- PART (C): ALTER USER & SESSION INFO
--- EXECUTED BY: MANAGER_USER
--- ==========================================
+-- ==========================================================
+-- PART (C): ALTER USER AND SESSION INFORMATION
+-- ==========================================================
 
--- Lock USER2 Account
+-- Lock USER2, then unlock it again
 ALTER USER USER2 ACCOUNT LOCK;
-
--- Unlock USER2 Account
 ALTER USER USER2 ACCOUNT UNLOCK;
 
--- Display Current Manager Session Information
-SELECT
-    USERNAME,
-    SID,
-    SERIAL#
+-- Show the current session: must be MANAGER_USER
+SELECT USERNAME, SID, SERIAL#
 FROM V$SESSION
-WHERE SID = TO_NUMBER(SYS_CONTEXT('USERENV', 'SID'));
-
--- Display Active User Sessions
-SELECT
-    USERNAME,
-    SID,
-    SERIAL#,
-    STATUS
-FROM V$SESSION
-WHERE USERNAME IN ('USER1', 'USER2');
-
-
+WHERE SID = SYS_CONTEXT('USERENV', 'SID');

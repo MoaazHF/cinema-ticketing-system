@@ -1,157 +1,105 @@
--- ==========================================
--- PART (A): TEST SELECT PRIVILEGES
--- EXECUTED BY: USER2
--- ==========================================
+-- ==========================================================
+-- PROJECT 12: CINEMA TICKETING SYSTEM
+-- FILE 4 OF 7 | RUN AS: USER2 (DATA ENTRY) | RUN ONCE
+-- ==========================================================
 
--- View Movies
+-- ==========================================================
+-- PART (A): USE THE OBJECT PRIVILEGES
+-- ==========================================================
+
+-- SELECT privilege
 SELECT * FROM USER1.MOVIES;
-
--- View Customers
 SELECT * FROM USER1.CUSTOMERS;
 
--- Use the GRANT OPTION received from USER1
+-- GRANT OPTION received from USER1
 GRANT SELECT ON USER1.MOVIES TO MANAGER_USER;
 
--- ==========================================
--- PART (A): INSERT TICKETS
--- EXECUTED BY: USER2
--- ==========================================
+-- ==========================================================
+-- PART (A): INSERT 5 TICKETS
+-- Price is copied from the movie
+-- ==========================================================
 
--- Tickets 1 and 2 fill both seats of this Inception show
-INSERT INTO USER1.TICKETS (
-    TicketID, MovieID, CustomerID, ShowDate, Price, Status
-)
-VALUES (
-    USER1.TICKETS_SEQ.NEXTVAL,
-    1,
-    1,
-    TO_DATE('2026-12-05 18:00', 'YYYY-MM-DD HH24:MI'),
-    (SELECT TicketPrice FROM USER1.MOVIES WHERE MovieID = 1),
-    'VALID'
-);
+-- Ticket 1: first of the 2 Inception seats
+INSERT INTO USER1.TICKETS (TicketID, MovieID, CustomerID, ShowDate, Price, Status)
+SELECT USER1.TICKETS_SEQ.NEXTVAL, MovieID, 1,
+       TO_DATE('2026-12-05 18:00', 'YYYY-MM-DD HH24:MI'), TicketPrice, 'VALID'
+FROM USER1.MOVIES
+WHERE Title = 'Inception';
 
--- Second Inception seat
-INSERT INTO USER1.TICKETS (
-    TicketID, MovieID, CustomerID, ShowDate, Price, Status
-)
-VALUES (
-    USER1.TICKETS_SEQ.NEXTVAL,
-    1,
-    2,
-    TO_DATE('2026-12-05 18:00', 'YYYY-MM-DD HH24:MI'),
-    (SELECT TicketPrice FROM USER1.MOVIES WHERE MovieID = 1),
-    'USED'
-);
+-- Ticket 2: second seat, so this show is now full
+INSERT INTO USER1.TICKETS (TicketID, MovieID, CustomerID, ShowDate, Price, Status)
+SELECT USER1.TICKETS_SEQ.NEXTVAL, MovieID, 2,
+       TO_DATE('2026-12-05 18:00', 'YYYY-MM-DD HH24:MI'), TicketPrice, 'USED'
+FROM USER1.MOVIES
+WHERE Title = 'Inception';
 
--- Titanic
-INSERT INTO USER1.TICKETS (
-    TicketID, MovieID, CustomerID, ShowDate, Price, Status
-)
-VALUES (
-    USER1.TICKETS_SEQ.NEXTVAL,
-    2,
-    3,
-    TO_DATE('2026-12-05 19:00', 'YYYY-MM-DD HH24:MI'),
-    (SELECT TicketPrice FROM USER1.MOVIES WHERE MovieID = 2),
-    'VALID'
-);
+-- Ticket 3
+INSERT INTO USER1.TICKETS (TicketID, MovieID, CustomerID, ShowDate, Price, Status)
+SELECT USER1.TICKETS_SEQ.NEXTVAL, MovieID, 3,
+       TO_DATE('2026-12-05 19:00', 'YYYY-MM-DD HH24:MI'), TicketPrice, 'VALID'
+FROM USER1.MOVIES
+WHERE Title = 'Titanic';
 
--- The Conjuring
-INSERT INTO USER1.TICKETS (
-    TicketID, MovieID, CustomerID, ShowDate, Price, Status
-)
-VALUES (
-    USER1.TICKETS_SEQ.NEXTVAL,
-    3,
-    4,
-    TO_DATE('2026-12-06 20:00', 'YYYY-MM-DD HH24:MI'),
-    (SELECT TicketPrice FROM USER1.MOVIES WHERE MovieID = 3),
-    'USED'
-);
+-- Ticket 4
+INSERT INTO USER1.TICKETS (TicketID, MovieID, CustomerID, ShowDate, Price, Status)
+SELECT USER1.TICKETS_SEQ.NEXTVAL, MovieID, 4,
+       TO_DATE('2026-12-06 20:00', 'YYYY-MM-DD HH24:MI'), TicketPrice, 'USED'
+FROM USER1.MOVIES
+WHERE Title = 'The Conjuring';
 
--- Interstellar, cancelled
-INSERT INTO USER1.TICKETS (
-    TicketID, MovieID, CustomerID, ShowDate, Price, Status
-)
-VALUES (
-    USER1.TICKETS_SEQ.NEXTVAL,
-    4,
-    5,
-    TO_DATE('2026-12-06 18:00', 'YYYY-MM-DD HH24:MI'),
-    (SELECT TicketPrice FROM USER1.MOVIES WHERE MovieID = 4),
-    'CANCELLED'
-);
+-- Ticket 5: cancelled, so the functions ignore it
+INSERT INTO USER1.TICKETS (TicketID, MovieID, CustomerID, ShowDate, Price, Status)
+SELECT USER1.TICKETS_SEQ.NEXTVAL, MovieID, 5,
+       TO_DATE('2026-12-06 18:00', 'YYYY-MM-DD HH24:MI'), TicketPrice, 'CANCELLED'
+FROM USER1.MOVIES
+WHERE Title = 'Interstellar';
 
 COMMIT;
 
--- View Tickets
-SELECT * FROM USER1.TICKETS;
+SELECT * FROM USER1.TICKETS ORDER BY TicketID;
 
--- ==========================================
--- PART (E): STORED PROCEDURE TESTING
--- EXECUTED BY: USER2
--- ==========================================
+-- ==========================================================
+-- PART (E): TEST THE STORED PROCEDURE
+-- SELL_TICKET(movie, customer, show date)
+-- ==========================================================
 
--- Successful Ticket Sale
+-- Success: Joker for customer 1
 BEGIN
-    USER1.SELL_TICKET(
-        5,
-        1,
-        TO_DATE('2026-12-07 18:00', 'YYYY-MM-DD HH24:MI')
-    );
+    USER1.SELL_TICKET(5, 1, TO_DATE('2026-12-07 18:00', 'YYYY-MM-DD HH24:MI'));
     COMMIT;
 END;
 /
 
--- Test Sold Out Movie: expected ORA-20001
+-- Expected error ORA-20001: the Inception show is full
 BEGIN
-    USER1.SELL_TICKET(
-        1,
-        3,
-        TO_DATE('2026-12-05 18:00', 'YYYY-MM-DD HH24:MI')
-    );
+    USER1.SELL_TICKET(1, 3, TO_DATE('2026-12-05 18:00', 'YYYY-MM-DD HH24:MI'));
 END;
 /
 
--- Test Non-Existing Movie: expected ORA-20002
+-- Expected error ORA-20002: movie 999 does not exist
 BEGIN
-    USER1.SELL_TICKET(
-        999,
-        1,
-        SYSDATE
-    );
+    USER1.SELL_TICKET(999, 1, TO_DATE('2026-12-07 18:00', 'YYYY-MM-DD HH24:MI'));
 END;
 /
 
--- Test Non-Existing Customer: expected ORA-20003
+-- Expected error ORA-20003: customer 999 does not exist
 BEGIN
-    USER1.SELL_TICKET(
-        5,
-        999,
-        SYSDATE
-    );
+    USER1.SELL_TICKET(5, 999, TO_DATE('2026-12-07 18:00', 'YYYY-MM-DD HH24:MI'));
 END;
 /
 
--- ==========================================
--- PART (K): TRIGGER & LOG TABLE TESTING
--- EXECUTED BY: USER2
--- ==========================================
+-- ==========================================================
+-- PART (K): TEST THE TRIGGER
+-- ==========================================================
 
--- New INSERT, logged by the trigger
-INSERT INTO USER1.TICKETS (
-    TicketID, MovieID, CustomerID, ShowDate, Price, Status
-)
-VALUES (
-    USER1.TICKETS_SEQ.NEXTVAL,
-    5,
-    2,
-    TO_DATE('2026-12-20 18:00', 'YYYY-MM-DD HH24:MI'),
-    (SELECT TicketPrice FROM USER1.MOVIES WHERE MovieID = 5),
-    'VALID'
-);
+-- New INSERT
+INSERT INTO USER1.TICKETS (TicketID, MovieID, CustomerID, ShowDate, Price, Status)
+SELECT USER1.TICKETS_SEQ.NEXTVAL, MovieID, 2,
+       TO_DATE('2026-12-20 18:00', 'YYYY-MM-DD HH24:MI'), TicketPrice, 'VALID'
+FROM USER1.MOVIES
+WHERE Title = 'Joker';
 
--- UPDATE, logged by the trigger
+-- UPDATE: Omar's Titanic ticket was used
 UPDATE USER1.TICKETS
 SET Status = 'USED'
 WHERE MovieID = 2
@@ -159,11 +107,7 @@ WHERE MovieID = 2
 
 COMMIT;
 
--- Check Logged INSERT and UPDATE Operations
-SELECT
-    LogID,
-    TicketID,
-    ActionType,
-    ActionTime
+-- Expected: 7 INSERT rows and 1 UPDATE row
+SELECT LogID, TicketID, ActionType, ActionTime
 FROM USER1.TICKETS_LOG
 ORDER BY LogID;
