@@ -58,10 +58,8 @@ CREATE TABLE TICKETS (
         CHECK (Price > 0),
     Status VARCHAR2(20) DEFAULT 'VALID' NOT NULL
         CHECK (Status IN ('VALID', 'USED', 'CANCELLED')),
-
     CONSTRAINT fk_ticket_movie
         FOREIGN KEY (MovieID) REFERENCES MOVIES(MovieID),
-
     CONSTRAINT fk_ticket_customer
         FOREIGN KEY (CustomerID) REFERENCES CUSTOMERS(CustomerID)
 );
@@ -75,7 +73,39 @@ CREATE TABLE TICKETS_LOG (
     ActionTime TIMESTAMP DEFAULT SYSTIMESTAMP
 );
 
+-- ==========================================
+-- PART (K): TRIGGER & LOG TABLE
+-- AFTER INSERT OR UPDATE
+-- ==========================================
+-- Trigger to Log Ticket Insert and Update Operations
+CREATE OR REPLACE TRIGGER TRG_TICKETS_LOG
+AFTER INSERT OR UPDATE ON TICKETS
+FOR EACH ROW
+BEGIN
+    IF INSERTING THEN
+        INSERT INTO TICKETS_LOG (
+            LogID, TicketID, ActionType, ActionTime
+        )
+        VALUES (
+            TICKETS_LOG_SEQ.NEXTVAL,
+            :NEW.TicketID,
+            'INSERT',
+            SYSTIMESTAMP
+        );
 
+    ELSIF UPDATING THEN
+        INSERT INTO TICKETS_LOG (
+            LogID, TicketID, ActionType, ActionTime
+        )
+        VALUES (
+            TICKETS_LOG_SEQ.NEXTVAL,
+            :NEW.TicketID,
+            'UPDATE',
+            SYSTIMESTAMP
+        );
+    END IF;
+END;
+/
 
 
 -- ==========================================
@@ -233,24 +263,6 @@ END;
 
 
 -- ==========================================
--- PART (D): FUNCTION TESTING
--- EXECUTED BY: USER1
--- ==========================================
-
--- Test Average Ticket Price for Sci-Fi
-SELECT FN_AVG_TICKET_PRICE('Sci-Fi') AS AverageTicketPrice
-FROM DUAL;
-
--- Test Total Spending for Customer 1
-SELECT FN_TOTAL_CUSTOMER_SPENDING(1) AS TotalSpending
-FROM DUAL;
-
--- Test Most Watched Movie
-SELECT FN_MOST_WATCHED_MOVIE AS MostWatchedMovie
-FROM DUAL;
-
-
--- ==========================================
 -- PART (E): SELL TICKET PROCEDURE
 -- EXECUTED BY: USER1
 -- ==========================================
@@ -324,105 +336,6 @@ END;
 GRANT EXECUTE ON SELL_TICKET TO USER2;
 
 -- ==========================================
--- PART (F): TICKET REPORT
--- EXECUTED BY: USER1
--- ==========================================
-
-SET SERVEROUTPUT ON;
-
-DECLARE
-    v_status VARCHAR2(20);
-BEGIN
-    FOR rec IN (
-        SELECT
-            c.Name AS CustomerName,
-            m.Title AS MovieTitle,
-            m.Genre,
-            t.ShowDate,
-            t.Price,
-            t.Status
-        FROM TICKETS t
-        JOIN CUSTOMERS c
-            ON t.CustomerID = c.CustomerID
-        JOIN MOVIES m
-            ON t.MovieID = m.MovieID
-        ORDER BY t.TicketID
-    )
-    LOOP
-        IF rec.Status = 'VALID' THEN
-            v_status := 'Upcoming';
-
-        ELSIF rec.Status = 'USED' THEN
-            v_status := 'Watched';
-
-        ELSIF rec.Status = 'CANCELLED' THEN
-            v_status := 'Cancelled';
-        END IF;
-
-        DBMS_OUTPUT.PUT_LINE(
-            'Customer: ' || rec.CustomerName ||
-            ' | Movie: ' || rec.MovieTitle ||
-            ' | Genre: ' || rec.Genre ||
-            ' | Date: ' || TO_CHAR(rec.ShowDate, 'DD-MON-YYYY HH24:MI') ||
-            ' | Price: ' || rec.Price ||
-            ' | Status: ' || v_status
-        );
-    END LOOP;
-END;
-/
-
-
--- ==========================================
--- PART (G): SHOW STATISTICS
--- EXECUTED BY: USER1
--- ==========================================
-
-SELECT
-    m.MovieID,
-    m.Title,
-    t.ShowDate,
-
-    COUNT(
-        CASE
-            WHEN t.Status <> 'CANCELLED'
-            THEN t.TicketID
-        END
-    ) AS TicketsSold,
-
-    m.ShowCapacity -
-    COUNT(
-        CASE
-            WHEN t.Status <> 'CANCELLED'
-            THEN t.TicketID
-        END
-    ) AS SeatsRemaining,
-
-    NVL(
-        SUM(
-            CASE
-                WHEN t.Status <> 'CANCELLED'
-                THEN t.Price
-                ELSE 0
-            END
-        ), 0
-    ) AS Revenue
-
-FROM MOVIES m
-LEFT JOIN TICKETS t
-    ON m.MovieID = t.MovieID
-
-GROUP BY
-    m.MovieID,
-    m.Title,
-    m.ShowCapacity,
-    t.ShowDate
-
-ORDER BY
-    m.MovieID,
-    t.ShowDate;
-
-
--- ==========================================
 -- PART (H): CREATE VIEWS
 -- EXECUTED BY: USER1
 -- ==========================================
@@ -454,115 +367,3 @@ LEFT JOIN TICKETS t
     ON m.MovieID = t.MovieID
    AND t.Status <> 'CANCELLED'
 GROUP BY m.Genre;
-
--- Test Ticket Details View
-SELECT * FROM V_TICKETS_DETAILS;
-
--- Test Ticket Summary View
-SELECT * FROM V_TICKETS_SUMMARY;
-
--- ==========================================
--- PART (K): TRIGGER & LOG TABLE
--- AFTER INSERT OR UPDATE
--- ==========================================
--- Trigger to Log Ticket Insert and Update Operations
-CREATE OR REPLACE TRIGGER TRG_TICKETS_LOG
-AFTER INSERT OR UPDATE ON TICKETS
-FOR EACH ROW
-BEGIN
-    IF INSERTING THEN
-        INSERT INTO TICKETS_LOG (
-            LogID, TicketID, ActionType, ActionTime
-        )
-        VALUES (
-            TICKETS_LOG_SEQ.NEXTVAL,
-            :NEW.TicketID,
-            'INSERT',
-            SYSTIMESTAMP
-        );
-
-    ELSIF UPDATING THEN
-        INSERT INTO TICKETS_LOG (
-            LogID, TicketID, ActionType, ActionTime
-        )
-        VALUES (
-            TICKETS_LOG_SEQ.NEXTVAL,
-            :NEW.TicketID,
-            'UPDATE',
-            SYSTIMESTAMP
-        );
-    END IF;
-END;
-/
-
---TESTING
-
-SELECT TicketID,
-       MovieID,
-       CustomerID,
-       ShowDate,
-       Price,
-       Status
-FROM TICKETS
-ORDER BY TicketID;
-
---TRIGER TESTING
-SELECT LogID,
-       TicketID,
-       ActionType,
-       ActionTime
-FROM TICKETS_LOG
-ORDER BY LogID;
-
---FUNCTIONS TESTING 
-SELECT FN_AVG_TICKET_PRICE('Sci-Fi') AS AveragePrice
-FROM DUAL;
-
-SELECT FN_TOTAL_CUSTOMER_SPENDING(1) AS TotalSpending
-FROM DUAL;
-
-SELECT FN_MOST_WATCHED_MOVIE AS MostWatchedMovie
-FROM DUAL;
-
-SELECT FN_AVG_TICKET_PRICE('Comedy') AS NoDataAverage
-FROM DUAL;
-
-SELECT FN_TOTAL_CUSTOMER_SPENDING(999) AS NoDataSpending
-FROM DUAL;
-
---VIEW TESTIGN 
-SELECT * FROM V_TICKETS_DETAILS;
-
-SELECT * FROM V_TICKETS_SUMMARY;
-
---Procedure TESTING 
-SELECT MovieID, Title, TicketPrice, ShowCapacity
-FROM MOVIES
-ORDER BY MovieID;
-
---SELL TICKET TESTING 
-
-SET SERVEROUTPUT ON;
-
-BEGIN
-    SELL_TICKET(
-        5,
-        1,
-        TO_DATE('20-DEC-2026 18:00', 'DD-MON-YYYY HH24:MI')
-    );
-END;
-/
-
-SELECT TicketID, MovieID, CustomerID,
-       ShowDate, Price, Status
-FROM TICKETS
-WHERE MovieID = 5
-  AND CustomerID = 1
-  AND ShowDate >= TO_DATE('20-DEC-2026 18:00', 'DD-MON-YYYY HH24:MI')
-  AND ShowDate < TO_DATE('20-DEC-2026 19:00', 'DD-MON-YYYY HH24:MI');
-  
-SELECT LogID, TicketID, ActionType, ActionTime
-FROM TICKETS_LOG
-WHERE TicketID = 49;
-
-ROLLBACK;
