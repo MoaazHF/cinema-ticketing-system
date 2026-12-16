@@ -13,34 +13,34 @@ Verification runs in a throwaway Oracle container, never in `oracle26ai`.
   - [x] All tests, the report, query (g) and view SELECTs are in `USER1_TESTS.sql`, without duplicates
   - Verify: files 1-3 run in SQL*Plus default settings with 0 `ORA-`/`SP2-` errors
 
-- [ ] **Task 2: Fix data and tests in `USER2.sql`** (a, b, e, k) - size S
+- [x] **Task 2: Fix data and tests in `USER2.sql`** (a, b, e, k) - size S
   - Files: `USER2.sql`. Depends on: 1
-  - [ ] Tickets cover at least 4 movies and all 3 statuses; show `2026-12-05 18:00` of movie 1 is full (2 seats)
-  - [ ] The successful sale is Joker (5) to customer 1, and the trigger demo leaves prices, customers and
+  - [x] Tickets cover at least 4 movies and all 3 statuses; show `2026-12-05 18:00` of movie 1 is full (2 seats)
+  - [x] The successful sale is Joker (5) to customer 1, and the trigger demo leaves prices, customers and
     cancelled status unchanged: `USER1_TESTS.sql` expects these values
-  - [ ] SELL_TICKET: 1 success, then -20001, -20002, -20003 each raised once
-  - [ ] Log shows INSERT and UPDATE rows; `GRANT SELECT ON USER1.MOVIES TO MANAGER_USER` succeeds
+  - [x] SELL_TICKET: 1 success, then -20001, -20002, -20003 each raised once
+  - [x] Log shows INSERT and UPDATE rows; `GRANT SELECT ON USER1.MOVIES TO MANAGER_USER` succeeds
   - Verify: run files 1-4; only the 3 expected errors appear
 
 ### Checkpoint 1
-- [ ] `USER1_TESTS.sql` gives non-zero function results, all 3 report labels, filled views
+- [x] `USER1_TESTS.sql` gives non-zero function results, all 3 report labels, filled views
 - [ ] You review the changes
 
 ## Phase 2: Missing demonstrations
 
-- [ ] **Task 3: Add `VERIFY_PRIVILEGES.sql`** (a, c) - size XS
+- [x] **Task 3: Add `VERIFY_PRIVILEGES.sql`** (a, c) - size XS
   - Files: `VERIFY_PRIVILEGES.sql` (new). Depends on: 2
-  - [ ] Sections for DBA, Manager, User 1, User 2, copied from Mariam's file
-  - [ ] Output shows ADMIN_OPTION = YES (User 1) and GRANTABLE = YES (User 2 on MOVIES)
-  - [ ] User 2 `ACCOUNT_STATUS` = OPEN
+  - [x] Sections for DBA, Manager, User 1, User 2, copied from Mariam's file
+  - [x] Output shows ADMIN_OPTION = YES (User 1) and GRANTABLE = YES (User 2 on MOVIES)
+  - [x] User 2 `ACCOUNT_STATUS` = OPEN
   - Verify: run each section as its user; every query returns rows
 
-- [ ] **Task 4: Add `BLOCKING_DEADLOCK.sql`** (i, j) - size S
+- [x] **Task 4: Add `BLOCKING_DEADLOCK.sql`** (i, j) - size S
   - Files: `BLOCKING_DEADLOCK.sql` (new), `USER2.sql` (remove old i/j). Depends on: 2
-  - [ ] Every step numbered and labelled Session A (User 1), B (User 2) or C (Manager)
-  - [ ] Session C query shows BLOCKER and WAITING with SID, SERIAL#, EVENT, BLOCKING_SESSION; then A commits and B completes
-  - [ ] No hard-coded ticket ID; every UPDATE reports 1 row
-  - [ ] Deadlock ends with ROLLBACK in both sessions
+  - [x] Every step numbered and labelled Session A (User 1), B (User 2) or C (Manager)
+  - [x] Session C query shows BLOCKER and WAITING with SID, SERIAL#, EVENT, BLOCKING_SESSION; then A commits and B completes
+  - [x] No hard-coded ticket ID; every UPDATE reports 1 row
+  - [x] Deadlock ends with ROLLBACK in both sessions
   - Verify: live run with 3 sessions shows `enq: TX - row lock contention` and ORA-00060
 
 ## Phase 3: Final proof
